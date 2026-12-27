@@ -1,48 +1,63 @@
 # SeekMail
 
-单用户自托管 Telegram 邮箱助手。以 Seek.li 为主邮箱，可选接入 IMAP 账户。使用 Telegram 长轮询，不需要为机器人开放公网端口。
+在 Telegram 私聊里管理多个邮箱。直接点标题读信、发关键词搜索，收到验证邮件后可以一键复制验证码，不必在几个邮箱客户端之间切换。
 
-## 功能与边界
+**Python 3.12** · **aiogram 3** · **SQLite** · 单用户自托管 · 无需公网入站端口
 
-- 私聊首页展示最近来信。点击标题打开正文，支持搜索、翻页、收件地址、HTML 转文字和本地收藏。
-- 验证中心按近期来信的主题筛选，支持按需复制验证码和打开 HTTPS 链接。识别结果可能不准确，请核对来源和域名。机器人不主动访问邮件中的链接。
-- Seek.li 每约 30 秒检查新增未读，首次及恢复提醒时静默同步。等待模式约每 5 秒检查一次，持续 2 分钟。通知只显示数量；检查前已读的邮件可能不会触发通知。
-- 管理邮箱备注和分组。新建 Seek.li 邮箱需额外授权，先检查地址，再由用户确认创建。不提供发信、删除或自动点击验证链接。
-- 可选外部 IMAP：仅查询 INBOX，每账户最近 100 封参与合并和搜索，外部未读单独展示，暂不主动推送。大邮件仅获取前 320 KiB。Gmail、Outlook OAuth 需自行配置，外部服务兼容性请以实测为准。见 [账户接入](ACCOUNTS.md)。
+[部署指南](docs/INSTALL.md) · [接入其他邮箱](docs/ACCOUNTS.md) · [MCP 配置](docs/INSTALL.md#可选-mcp) · [隐私说明](docs/INSTALL.md#隐私)
 
-## 安装
+## 界面预览
 
-使用 Python 3.12、uv 和支持 `LoadCredential` 的 systemd。以下示例假设仓库位于 `/opt/seekmail`，以管理员身份安装。建议使用系统 Python，避免服务无法访问个人目录中的解释器。
+| 最近来信 | 查看邮件与复制验证码 | 管理邮箱 |
+| :---: | :---: | :---: |
+| [![最近来信](docs/screenshots/home.png)](docs/screenshots/home.png) | [![邮件详情](docs/screenshots/detail.png)](docs/screenshots/detail.png) | [![我的邮箱](docs/screenshots/boxes.png)](docs/screenshots/boxes.png) |
 
-```sh
-cd /opt/seekmail
-uv venv --python /usr/bin/python3.12 .venv
+<sub>点击查看大图。截图来自使用示例数据运行的本地界面预览，消息和按钮由机器人生成，非 Telegram 客户端实拍。</sub>
+
+## 日常使用
+
+| 想做什么 | 怎么操作 |
+| --- | --- |
+| 快速读信 | `/start` 显示最近三封来信，点击标题阅读，支持切换上一封、下一封。 |
+| 等验证码 | `/codes` 筛选近期验证邮件。等待模式下约每 5 秒检查一次 Seek.li，两分钟后恢复。 |
+| 找邮件 | 私聊发送关键词搜索，或用 `/stars` 找回本地收藏。 |
+| 整理邮箱 | `/boxes` 查找、复制地址，按用途添加备注和分组。 |
+| 新建地址 | `/new` 选择 Seek.li 域名，自定义或随机生成前缀，检查可用性后再确认。 |
+| 控制提醒 | `/pause` 暂停，`/resume` 恢复。只推送新增未读数量，首次同步不补发。 |
+
+## 快速开始
+
+使用 Linux、Python 3.12 和 [uv](https://docs.astral.sh/uv/)。准备一个专用 Telegram Bot、自己的数字用户 ID 以及 Seek.li API Key。
+
+```bash
+git clone https://github.com/xiaowenzhou/SeekMail.git
+cd SeekMail
+uv venv --python 3.12 .venv
 uv pip install -r requirements.lock
-.venv/bin/python -m pytest -q
-.venv/bin/python main.py setup
+.venv/bin/python src/main.py setup
+.venv/bin/python src/main.py bot
 ```
 
-在可信终端输入 Seek.li API Key、专用 Telegram Bot Token 和你自己的数字用户 ID。只读权限为 `mailbox:read`、`mail:read`、`storage:read`；需要新建邮箱时再添加 `mailbox:write`。核对 Bot 和 ID 后输入 `YES`。只更新 Telegram 设置可用 `main.py setup-bot`。不要在聊天中发送任何密钥。
+只读模式需要 `mailbox:read`、`mail:read`、`storage:read`。仅在需要创建邮箱时增加 `mailbox:write`。在终端输入凭据，不要发送给机器人。长期运行请按 [systemd 部署指南](docs/INSTALL.md) 配置，不要同时运行两个实例。
 
-首次启动前初始化空的外部账户列表（不会覆盖现有配置）：
+> **升级提示**：旧版根目录的 Python 入口已移至 `src/`，服务文件移至 `deploy/`。请保留根目录下的 `private/`，更新 systemd 和 MCP 启动路径。若旧配置缺少 `private/accounts.json`，先初始化空列表再启动服务。
 
-```sh
-.venv/bin/python -c 'from main import DATA,save; (DATA/"accounts.json").exists() or save("accounts.json",[])'
-install -m644 seekmail.service /etc/systemd/system/seekmail.service
-systemctl daemon-reload
-systemctl enable --now seekmail
-systemctl is-active seekmail
+## 账户与隐私
+
+- **Seek.li** 是主账户。默认约每 30 秒检查新增未读；检查前已读的邮件可能不会触发提醒。
+- **外部 IMAP** 为可选只读接入，可使用应用专用密码或配置 Gmail、Outlook OAuth。仅合并每个 INBOX 最近 100 封邮件，正文读取上限 320 KiB，外部未读单独展示，暂不主动推送。兼容性以账户实测为准。
+- **Telegram Bot 私聊不是端到端加密**。查看邮件时，正文、验证码复制按钮和链接会发送给 Telegram。点击前请核对域名。不要公开 `private/`、数据库、备份或真实邮件截图。
+
+## 目录结构
+
+```text
+SeekMail/
+├── src/                  # 机器人、邮件接口、通知与 MCP
+├── tests/                # 离线测试，使用模拟账户
+├── deploy/               # systemd 服务文件
+├── docs/                 # 部署、授权指南与截图
+├── pytest.ini            # 测试配置
+└── requirements.lock     # 固定版本依赖
 ```
 
-到专属机器人私聊发送 `/start`。常用命令：`/inbox`、`/unread`、`/codes`、`/boxes`、`/groups`、`/stars`、`/search`、`/new`、`/quota`、`/pause`、`/resume`。更新凭据后运行 `systemctl restart seekmail`。
-
-## 可选 MCP
-
-仅在可信的单人环境中使用 stdio：命令 `/opt/seekmail/.venv/bin/python`，参数 `/opt/seekmail/mail_mcp.py`。提供 Seek.li 只读工具 `mailboxes`、`unread`、`search_mail`、`quota`。MCP 不继承 Telegram 用户限制，调用方可读取邮箱地址和邮件摘要，不要公开或共享。邮件内容不是可信指令。
-
-## 隐私
-
-- `private/` 为本机明文凭据目录（0700，文件 0600）。运行状态位于 `/var/lib/seekmail/`。不要上传配置、数据库、日志或备份。
-- Telegram Bot 私聊不是端到端加密。查看详情时，邮件文字、复制按钮中的验证码及链接会发送给 Telegram。脱敏规则不能识别所有敏感信息。
-- IMAP 客户端使用 TLS 和只读方式打开邮箱，但服务商授予的 OAuth 范围可能包含写权限。请使用独立凭据，必要时在服务商处撤销。
-- 本项目非官方客户端，测试使用模拟账户。请勿在公开 Issue 中粘贴私人邮件、授权链接或带凭据的终端截图。
+运行测试：`.venv/bin/python -m pytest -q`。无需配置真实邮箱或 Telegram 凭据。

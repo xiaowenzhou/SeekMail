@@ -32,7 +32,8 @@ async def test_mask():
         assert x not in safe(x)
 async def test_stdio(tmp_path):
     import shutil
-    for f in ['main.py','core.py','mail_mcp.py']:shutil.copy(Path(__file__).parent/f,tmp_path/f)
+    tmp_path=tmp_path/'src';tmp_path.mkdir()
+    for f in ['main.py','core.py','mail_mcp.py']:shutil.copy(Path(__file__).resolve().parents[1]/'src'/f,tmp_path/f)
     async with asyncio.timeout(30),stdio_client(StdioServerParameters(command=sys.executable,args=[str(tmp_path/'mail_mcp.py')])) as (r,w):
         async with ClientSession(r,w) as s:
             await s.initialize();assert {x.name for x in (await s.list_tools()).tools}=={'quota','unread','mailboxes','search_mail'}

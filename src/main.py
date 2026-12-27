@@ -1,7 +1,7 @@
 import asyncio, os, sys, json, getpass, tempfile, logging, fcntl
 from pathlib import Path
 from core import Mail, MailError
-ROOT=Path(__file__).resolve().parent
+ROOT=Path(__file__).resolve().parent.parent
 DATA=ROOT/'private'
 
 def config(bot=False,*,accounts=False):
@@ -26,6 +26,7 @@ async def setup():
         print('只读连接成功，邮箱数量：',len(boxes))
     finally:await m.close()
     save('mail.json',{'key':key})
+    if not (DATA/'accounts.json').exists():save('accounts.json',[])
     await setup_bot()
 
 async def setup_bot():
@@ -84,6 +85,6 @@ if __name__=='__main__':
         if sys.argv[1:]==['setup']:asyncio.run(setup())
         elif sys.argv[1:]==['setup-bot']:asyncio.run(setup_bot())
         elif sys.argv[1:]==['bot']:asyncio.run(serve())
-        else:raise SystemExit('用法：main.py setup | setup-bot | bot')
+        else:raise SystemExit('用法：src/main.py setup | setup-bot | bot')
     except MailError as e:raise SystemExit(str(e)) from None
     except Exception as e:raise SystemExit('启动或验证失败：'+type(e).__name__) from None

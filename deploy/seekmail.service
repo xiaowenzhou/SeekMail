@@ -6,7 +6,7 @@ ConditionPathExists=/opt/seekmail/private/mail.json
 ConditionPathExists=/opt/seekmail/private/telegram.json
 [Service]
 WorkingDirectory=/opt/seekmail
-ExecStart=/opt/seekmail/.venv/bin/python -B /opt/seekmail/main.py bot
+ExecStart=/opt/seekmail/.venv/bin/python -B /opt/seekmail/src/main.py bot
 Restart=on-failure
 RestartSec=30
 UMask=0077

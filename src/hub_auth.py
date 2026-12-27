@@ -239,7 +239,7 @@ def setup(mode):
 
 def cli():
     if len(sys.argv) != 2 or sys.argv[1] not in ('add', 'gmail', 'outlook'):
-        print('用法：.venv/bin/python hub_auth.py add|gmail|outlook', file=sys.stderr)
+        print('用法：.venv/bin/python src/hub_auth.py add|gmail|outlook', file=sys.stderr)
         return 2
     try:
         setup(sys.argv[1])
