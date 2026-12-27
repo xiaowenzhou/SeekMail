@@ -1,0 +1,26 @@
+[Unit]
+Description=SeekMail private inbox bot
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=/opt/seekmail/private/mail.json
+ConditionPathExists=/opt/seekmail/private/telegram.json
+[Service]
+WorkingDirectory=/opt/seekmail
+ExecStart=/opt/seekmail/.venv/bin/python -B /opt/seekmail/main.py bot
+Restart=on-failure
+RestartSec=30
+UMask=0077
+DynamicUser=yes
+StateDirectory=seekmail
+LoadCredential=mail.json:/opt/seekmail/private/mail.json
+LoadCredential=telegram.json:/opt/seekmail/private/telegram.json
+LoadCredential=accounts.json:/opt/seekmail/private/accounts.json
+PrivateTmp=yes
+ProtectHome=yes
+NoNewPrivileges=yes
+ProtectSystem=strict
+PrivateDevices=yes
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+[Install]
+WantedBy=multi-user.target
